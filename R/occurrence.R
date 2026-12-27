@@ -395,7 +395,15 @@ sp_occurrence <- function(genus, species="", ext=NULL, args=NULL, geo=TRUE, remo
 
 
 
-sp_occurrence_split <- function(genus, species="", path=".", ext=c(-180,180,-90,90), args=NULL, geo=TRUE, removeZeros=FALSE, ntries=5, nrecs=300, fixnames=TRUE, prefix=NULL, sv=FALSE, ...) {
+.sp_occurrence_tiles <- function(path, prefix) {
+	# tile names are the prefix followed by one digit (1 to 4) for each split
+	ff <- list.files(file.path(path, "gbif"), full.names=TRUE)
+	b <- basename(ff)
+	ff[startsWith(b, prefix) & grepl("^[1-4]+\\.rds$", substring(b, nchar(prefix)+1))]
+}
+
+
+sp_occurrence_split <- function(genus, species="", path=".", ext=c(-180,180,-90,90), args=NULL, geo=TRUE, removeZeros=FALSE, ntries=5, nrecs=300, fixnames=TRUE, prefix=NULL, sv=FALSE, overwrite=FALSE, ...) {
 
 	if (is.null(prefix)) {
 		prefix <- tolower(paste0(genus, "_", species, "_"))
@@ -403,8 +411,11 @@ sp_occurrence_split <- function(genus, species="", path=".", ext=c(-180,180,-90,
 	} else {
 		fout <- file.path(path, "gbif", paste0(prefix, ".rds"))
 	}
+	if (overwrite) {
+		file.remove(c(fout[file.exists(fout)], .sp_occurrence_tiles(path, prefix)))
+	}
 	if (file.exists(fout)) {
-		message("using existing file")
+		message("using existing file. Use 'overwrite=TRUE' to download the data again")
 		out <- readRDS(fout)
 		return(out)
 	}

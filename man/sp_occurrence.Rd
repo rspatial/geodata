@@ -34,7 +34,7 @@ sp_occurrence(genus, species="", ext=NULL, args=NULL, geo=TRUE,
 
 sp_occurrence_split(genus, species="", path=".", ext=c(-180,180,-90,90),
 	args=NULL, geo=TRUE, removeZeros=FALSE, ntries=5, nrecs=300,
-	fixnames=TRUE, prefix=NULL, sv=FALSE, ...)
+	fixnames=TRUE, prefix=NULL, sv=FALSE, overwrite=FALSE, ...)
 }
  
 \arguments{
@@ -56,6 +56,7 @@ sp_occurrence_split(genus, species="", path=".", ext=c(-180,180,-90,90),
 
   \item{simple}{logical. If \code{TRUE}, a vector the accepted species names are returned. Otherwise a data.frame with much more information is returned}  
   \item{sv}{logical. If \code{TRUE}, a SpatVector rather than a data frame is returned.}  
+  \item{overwrite}{logical. If \code{FALSE}, previously downloaded files for the same species (or \code{prefix}) and \code{path} are used, even if other arguments, such as \code{ext} or \code{args}, have changed. If \code{TRUE}, these files are removed and the data are downloaded again. To resume an interrupted download, use \code{FALSE}}
   \item{...}{additional arguments passed to \code{\link{download.file}}}
 }
 
