@@ -70,7 +70,7 @@ Before using this function, please first check the GBIF data use agreement and s
 <span></span>
 <span><span class="fu">sp_occurrence_split</span><span class="op">(</span><span class="va">genus</span>, species<span class="op">=</span><span class="st">""</span>, path<span class="op">=</span><span class="st">"."</span>, ext<span class="op">=</span><span class="fu"><a href="https://rdrr.io/r/base/c.html" class="external-link">c</a></span><span class="op">(</span><span class="op">-</span><span class="fl">180</span>,<span class="fl">180</span>,<span class="op">-</span><span class="fl">90</span>,<span class="fl">90</span><span class="op">)</span>,</span>
 <span>  args<span class="op">=</span><span class="cn">NULL</span>, geo<span class="op">=</span><span class="cn">TRUE</span>, removeZeros<span class="op">=</span><span class="cn">FALSE</span>, ntries<span class="op">=</span><span class="fl">5</span>, nrecs<span class="op">=</span><span class="fl">300</span>,</span>
-<span>  fixnames<span class="op">=</span><span class="cn">TRUE</span>, prefix<span class="op">=</span><span class="cn">NULL</span>, sv<span class="op">=</span><span class="cn">FALSE</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
+<span>  fixnames<span class="op">=</span><span class="cn">TRUE</span>, prefix<span class="op">=</span><span class="cn">NULL</span>, sv<span class="op">=</span><span class="cn">FALSE</span>, overwrite<span class="op">=</span><span class="cn">FALSE</span>, <span class="va">...</span><span class="op">)</span></span></code></pre></div>
     </div>
 
     <div id="arguments">
@@ -125,6 +125,9 @@ Before using this function, please first check the GBIF data use agreement and s
 
   <dt id="arg-sv">sv<a class="anchor" aria-label="anchor" href="#arg-sv"></a></dt>
 <dd><p>logical. If <code>TRUE</code>, a SpatVector rather than a data frame is returned.</p></dd>
+
+  <dt id="arg-overwrite">overwrite<a class="anchor" aria-label="anchor" href="#arg-overwrite"></a></dt>
+<dd><p>logical. If <code>FALSE</code>, previously downloaded files for the same species (or <code>prefix</code>) and <code>path</code> are used, even if other arguments, such as <code>ext</code> or <code>args</code>, have changed. If <code>TRUE</code>, these files are removed and the data are downloaded again. To resume an interrupted download, use <code>FALSE</code></p></dd>
 
   <dt id="arg--">...<a class="anchor" aria-label="anchor" href="#arg--"></a></dt>
 <dd><p>additional arguments passed to <code><a href="https://rdrr.io/r/utils/download.file.html" class="external-link">download.file</a></code></p></dd>
