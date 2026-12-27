@@ -59,7 +59,7 @@
 }
 
 
-world <- function(resolution=5, level=0, path, version="latest", ...) {
+world <- function(resolution=5, level=0, path, version="latest", codes=FALSE, ...) {
 	stopifnot(level[1] == 0)
 	resolution = round(resolution[1])
 	if (!(resolution %in% 0:5)) stop("not a valid resolution")
@@ -74,7 +74,14 @@ world <- function(resolution=5, level=0, path, version="latest", ...) {
 	} else {
 		filename <- paste0("gadm_", fversion, "_adm", level, "_r", resolution, ".rds")	
 	}
-	.gadm_download(filename, path, version[1], "", check=FALSE, ...)
+	w <- .gadm_download(filename, path, version[1], "", check=FALSE, ...)
+	if (codes && !is.null(w)) {
+		if (inherits(w, "PackedSpatVector")) w <- vect(w)
+		cc <- country_codes()
+		i <- match(w$GID_0, cc$ISO3)
+		values(w) <- cbind(values(w), cc[i, names(cc) != "ISO3"])
+	}
+	w
 }
 
 
