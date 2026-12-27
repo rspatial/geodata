@@ -363,7 +363,7 @@ sp_occurrence <- function(genus, species="", ext=NULL, args=NULL, geo=TRUE, remo
 
 .run_sp_occurrence_batch <- function(genus, species="", path=".", ext=c(-180,180,-90,90), args=NULL, geo=TRUE, removeZeros=FALSE, ntries=5, nrecs=300, fixnames=TRUE, prefix=NULL, ...) {
 
-	dir.create(file.path(path, "gbif"), FALSE, FALSE)
+	dir.create(file.path(path, "gbif"), showWarnings=FALSE, recursive=TRUE)
 	r <- rast(nrow=2, ncol=2, extent=ext)
 	p <- as.polygons(r)
 	for (i in 1:nrow(p)) {
@@ -371,10 +371,10 @@ sp_occurrence <- function(genus, species="", ext=NULL, args=NULL, geo=TRUE, remo
 		fit <- file.path(path, "gbif", paste0(itr, ".rds"))
 		if (!file.exists(fit)) {
 			ep <- ext(p[i])
-			obs <- geodata::sp_occurrence(genus, species, download=FALSE, ext=ep)
+			obs <- geodata::sp_occurrence(genus, species, download=FALSE, ext=ep, args=args, geo=geo)
 			if (obs >= 50000) {
 				message(paste0(itr, ": split (", obs, ")")); utils::flush.console()
-				d <- .run_sp_occurrence_batch(genus, species, ext=ep, args=args, geo=geo, removeZeros=removeZeros, ntries=ntries, nrecs=nrecs, fixnames=fixnames, prefix=itr)
+				d <- .run_sp_occurrence_batch(genus, species, path=path, ext=ep, args=args, geo=geo, removeZeros=removeZeros, ntries=ntries, nrecs=nrecs, fixnames=fixnames, prefix=itr, ...)
 			} else if (obs > 0) {
 				message(paste0(itr, ":")); utils::flush.console()
 				d <- NULL
@@ -417,19 +417,17 @@ sp_occurrence_split <- function(genus, species="", path=".", ext=c(-180,180,-90,
 	if (file.exists(fout)) {
 		message("using existing file. Use 'overwrite=TRUE' to download the data again")
 		out <- readRDS(fout)
-		return(out)
+	} else {
+		.run_sp_occurrence_batch(genus, species, path=path, ext=ext, args=args, geo=geo, removeZeros=removeZeros, ntries=ntries, nrecs=nrecs, fixnames=fixnames, prefix=prefix, ...)
+
+		message("combining")
+		ff <- .sp_occurrence_tiles(path, prefix)
+		if (length(ff) == 0) return(NULL)
+		out <- lapply(ff, readRDS)
+		out <- do.call(.frbind, out)
+		out <- unique(out)
+		saveRDS(out, fout)
 	}
-
-	.run_sp_occurrence_batch(genus, species, path=path, ext=ext, args=args, geo=geo, removeZeros=removeZeros, ntries=ntries, nrecs=nrecs, fixnames=fixnames, prefix=prefix, ...)
-
-	message("combining")
-	ff <- list.files(file.path(path, "gbif"), pattern=paste0("^", genus, "_", species), full.names=TRUE, ignore.case=TRUE)
-	out <- lapply(ff, readRDS)
-	i <- sapply(out, is.null)
-	if (any(i)) out <- out[[!i]]
-	out <- do.call(.frbind, out)
-	out <- unique(out)
-	saveRDS(out, fout)
 
 	if (sv) {
           xcoor <- ifelse(fixnames, "lon", "decimalLongitude")
