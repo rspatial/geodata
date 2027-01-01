@@ -17,7 +17,7 @@ Download data from the Global Biodiversity Information Facility (\href{https://g
 
 You can check the number of records returned by using the option \code{download=FALSE}.
 
-Note that the you can only download up to record number 100,000. To avoid getting more than 100,000 records, you can do separate queries for different geographic areas. This has been automated in \code{sp_occurrence_split}. This function recursively splits the area of interest into smaller areas until the number of records in an area is less than 50,000. It then downloads these records and saves them in a folder called "gbif". After all areas have been evaluated, the data are combined into a single file and returned as a data.frame or SpatVector). If the function is interrupted, it can be run again, and it will resume where it left off.
+Note that you can only download up to record number 100,000, and that GBIF can be very slow for record numbers above 10,000. To avoid large record numbers, you can do separate queries for different geographic areas. This has been automated in \code{sp_occurrence_split}. This function recursively splits the area of interest into smaller areas until the number of records in an area is less than 10,000. It then downloads these records and saves them in a folder called "gbif". After all areas have been evaluated, the data are combined into a single file and returned as a data.frame or SpatVector). If the function is interrupted, or if it stops because GBIF does not return all the data for an area, it can be run again, and it will resume where it left off.
 
 If you want to download data for an entire genus, first run \code{sp_genus} and then download data for the returned species names one by one. 
 
@@ -45,7 +45,7 @@ sp_occurrence_split(genus, species="", path=".", ext=c(-180,180,-90,90),
   \item{geo}{logical. If \code{TRUE}, only records that have a georeference (longitude and latitude values) will be downloaded}
   \item{removeZeros}{logical. If \code{TRUE}, all records that have a latitude OR longitude of zero will be removed if \code{geo==TRUE}, or set to \code{NA} if \code{geo==FALSE}. If \code{FALSE}, only records that have a latitude AND longitude that are zero will be removed or set to \code{NA}}
   \item{download}{logical. If \code{TRUE}, records will be downloaded, else only the number of records will be shown}
-  \item{ntries}{integer. How many times should the function attempt to download the data, if an invalid response is returned (perhaps because the GBIF server is very busy)}
+  \item{ntries}{integer. How many times should the function attempt to download the data, if an invalid response is returned (perhaps because the GBIF server is very busy)? There is an increasing pause between attempts. If all attempts fail, \code{sp_occurrence} returns the records that were downloaded, with a warning; \code{sp_occurrence_split} stops with an error}
   \item{nrecs}{integer. How many records to download in a single request (max is 300)?}
   \item{start}{integer. Record number from which to start requesting data}
   \item{end}{integer. Last record to request}

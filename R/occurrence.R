@@ -162,12 +162,33 @@ sp_genus <- function(genus, simple=TRUE, ...) {
 }
 
 
+# get a response from the GBIF API. Try again, after a pause, if that fails
+# returns NULL if there is no valid response after "ntries" attempts
+.getGBIF <- function(url, ntries, records=FALSE, ...) {
+	tmpfile <- tempfile(fileext=".json")
+	on.exit(unlink(tmpfile))
+	for (i in 1:ntries) {
+		if (i > 1) Sys.sleep(min(2^(i-2), 60))
+		if (.downloadDirect(url, tmpfile, quiet=TRUE, msg=FALSE, ...)) {
+			x <- try({
+				json <- scan(tmpfile, what="character", quiet=TRUE, sep="\n",  encoding = "UTF-8")
+				jsonlite::fromJSON(chartr("\a\v", "  ", json))
+			}, silent=TRUE)
+			unlink(tmpfile)
+			if (is.list(x) && (!is.null(x$count)) && ((!records) || is.data.frame(x$results))) {
+				return(x)
+			}
+		}
+	}
+	NULL
+}
+
+
 sp_occurrence <- function(genus, species="", ext=NULL, args=NULL, geo=TRUE, removeZeros=FALSE, download=TRUE, ntries=5, nrecs=300, start=1, end=Inf, fixnames=TRUE, sv=FALSE, ...) {
 	
 	
 	if (! requireNamespace("jsonlite")) { stop("You need to install the jsonlite package to use this function") }
 
-	tmpfile <- paste0(tempfile(), ".json")
 	ex <- .getExtGBIF(ext)
 	taxq <- .getOccurrenceQueryGBIF(genus, species, ...)
 	if (is.null(taxq)) return(NULL)
@@ -184,24 +205,18 @@ sp_occurrence <- function(genus, species="", ext=NULL, args=NULL, geo=TRUE, remo
 	ntries <- min(max(ntries, 1), 100)
 
 	url1 <- paste(base, taxq, "&limit=1", cds, ex, args, sep="")
-	if (!.downloadDirect(url1, tmpfile, quiet=TRUE, msg=FALSE, ...)) return(NULL)
-	json <- scan(tmpfile, what="character", quiet=TRUE, sep="\n",  encoding = "UTF-8")
-	try(file.remove(tmpfile), silent=TRUE)
-	x <- jsonlite::fromJSON(json)
+	x <- .getGBIF(url1, ntries, ...)
+	if (is.null(x)) return(NULL)
 	if (!download) {
-		if (is.null(x$count)) {
-			return(0)
-		} else {
-			return(x$count)
-		}
+		return(x$count)
 	}
 	
-	ntot <- ifelse(is.null(x$count), 0, x$count)
+	ntot <- x$count
 	if (ntot == 0) {
 		message("no records found")
 		return(NULL)
 	}
-	origstart <- start <- max(1, start)
+	start <- max(1, start)
 	end <- min(end, ntot)
 	stopifnot(start <= end)
 
@@ -218,15 +233,18 @@ sp_occurrence <- function(genus, species="", ext=NULL, args=NULL, geo=TRUE, remo
 	if (end > 100000) {
 		stop("The record number is larger than the maximum allowed via this service (100,000). Try delimiting the query with arguments 'ext' or 'args'")
 	}
+	if (end > 10000) {
+		message("GBIF can be very slow for record numbers above 10,000. Consider using 'sp_occurrence_split'")
+	}
 
 	nrecs <- min(max(nrecs, 1), 300)
 	url1 <- paste(base, taxq, "&limit=", format(nrecs, scientific=FALSE), cds, ex, args, sep="")
 	
 	g <- list()
-	breakout <- FALSE
+	breakout <- incomplete <- FALSE
 	np <- i <- 1
 	while (TRUE) {
-		if (start+nrecs >= end) {
+		if (start+nrecs > end) {
 			nrecs <- end - start + 1
 			url1 <- paste(base, taxq, "&limit=", format(nrecs, scientific=FALSE), cds, ex, args, sep="")
 			breakout <- TRUE
@@ -240,48 +258,35 @@ sp_occurrence <- function(genus, species="", ext=NULL, args=NULL, geo=TRUE, remo
 		}
 		message(paste(format(start, scientific=FALSE), "-", sep=""), appendLF = FALSE) 
 		utils::flush.console()
-		tries <- 0
 		np <- np + 1
 		
-        #======= if download fails due to server problems, keep trying  =======#
-        while (TRUE) {
-			tries <- tries + 1
-			if (tries > ntries) {
-				warning("GBIF did not return the data in ", ntries, "  tries for:")
-				print(aurl)
-				breakout <- TRUE
-				break
-			}
-			if (!.downloadDirect(aurl, tmpfile, quiet=TRUE, msg=FALSE, ...)) return(NULL)
-
-			json <- scan(tmpfile, what="character", quiet=TRUE, sep="\n",  encoding = "UTF-8")
-			try(file.remove(tmpfile), silent=TRUE)
-			json <- chartr("\a\v", "  ", json)
-			x <- jsonlite::fromJSON(json)
-			if (is.null(x$count)) {
-				x$count <- 0
-				if (i == 1) {
-					warning("no records found")
-					break
-				} else {
-					break
-				}
-			}
-			r <- x$results
-			ok <- !(sapply(r, function(i) class(i)[1]) %in% c("data.frame", "list"))
-			r <- r[, ok]
-			rownames(r) <- NULL
-			g[[i]] <- r
+		x <- .getGBIF(aurl, ntries, records=TRUE, ...)
+		if (is.null(x)) {
+			incomplete <- TRUE
 			break
-	    }
+		}
+		r <- x$results
+		ok <- !(sapply(r, function(i) class(i)[1]) %in% c("data.frame", "list"))
+		r <- r[, ok]
+		rownames(r) <- NULL
+		g[[i]] <- r
 		start <- start + nrecs
 		i <- i + 1
 		if (breakout) break
 		if (x$endOfRecords) break
 	}
-	message(end) 
-
-	message(min(end, x$count-origstart+1), " records downloaded")
+	if (incomplete) {
+		message("")
+	} else {
+		message(end) 
+	}
+	ndown <- sum(unlist(lapply(g, nrow)))
+	message(ndown, " records downloaded")
+	if (incomplete) {
+		# the class allows sp_occurrence_split to detect this
+		msg <- paste0("incomplete data: GBIF did not return records ", format(start, scientific=FALSE), " to ", format(end, scientific=FALSE), " after ", ntries, " tries")
+		warning(structure(class=c("geodata_incomplete", "warning", "condition"), list(message=msg, call=sys.call())))
+	}
 
 	if (length(g) == 0) {
 		return(NULL)
@@ -361,6 +366,10 @@ sp_occurrence <- function(genus, species="", ext=NULL, args=NULL, geo=TRUE, remo
 #sa <- gbif("solanum", "acaule var acaule")
 
 
+.stop_split <- function(tile) {
+	stop("could not get all data from GBIF for area: ", tile, "\nRun the function again (with 'overwrite=FALSE') to continue where it stopped", call.=FALSE)
+}
+
 .run_sp_occurrence_batch <- function(genus, species="", path=".", ext=c(-180,180,-90,90), args=NULL, geo=TRUE, removeZeros=FALSE, ntries=5, nrecs=300, fixnames=TRUE, prefix=NULL, ...) {
 
 	dir.create(file.path(path, "gbif"), showWarnings=FALSE, recursive=TRUE)
@@ -371,19 +380,22 @@ sp_occurrence <- function(genus, species="", ext=NULL, args=NULL, geo=TRUE, remo
 		fit <- file.path(path, "gbif", paste0(itr, ".rds"))
 		if (!file.exists(fit)) {
 			ep <- ext(p[i])
-			obs <- geodata::sp_occurrence(genus, species, download=FALSE, ext=ep, args=args, geo=geo)
-			if (obs >= 50000) {
+			obs <- geodata::sp_occurrence(genus, species, download=FALSE, ext=ep, args=args, geo=geo, ntries=ntries, ...)
+			if (is.null(obs)) .stop_split(itr)
+			# GBIF is very slow for, and may refuse, record numbers above 10,000. 
+			# Very small areas are not split as they may have many records for a single location
+			if ((obs >= 10000) && (max(xmax(ep)-xmin(ep), ymax(ep)-ymin(ep)) > 0.01)) {
 				message(paste0(itr, ": split (", obs, ")")); utils::flush.console()
 				d <- .run_sp_occurrence_batch(genus, species, path=path, ext=ep, args=args, geo=geo, removeZeros=removeZeros, ntries=ntries, nrecs=nrecs, fixnames=fixnames, prefix=itr, ...)
 			} else if (obs > 0) {
 				message(paste0(itr, ":")); utils::flush.console()
-				d <- NULL
-				d <- geodata::sp_occurrence(genus, species, download=TRUE, ext=ep, args=args, 
-					geo=geo, removeZeros=removeZeros, ntries=ntries, nrecs=nrecs, 
-					fixnames=fixnames, ...)
-				if (!is.null(d)) {
-					saveRDS(d, fit)
-				}
+				d <- tryCatch(
+					geodata::sp_occurrence(genus, species, download=TRUE, ext=ep, args=args, 
+						geo=geo, removeZeros=removeZeros, ntries=ntries, nrecs=nrecs, 
+						fixnames=fixnames, ...), 
+					geodata_incomplete=function(w) NULL)
+				if (is.null(d)) .stop_split(itr)
+				saveRDS(d, fit)
 			} else {
 				message(paste0(itr, ": no records")); utils::flush.console()
 			}
