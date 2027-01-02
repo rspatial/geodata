@@ -234,6 +234,9 @@
 
 .data_from_uri <- function(uri, path, overwrite=FALSE) {
 	
+	old <- options(timeout=.timeout())
+	on.exit(options(old))
+
 	uripath=TRUE
 	unzip=TRUE
 	

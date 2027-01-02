@@ -24,7 +24,14 @@
 
 
 
-.downloadDirect <- function(url, filename, unzip=FALSE, quiet=FALSE, mode="wb", cacheOK=FALSE, remove=TRUE, msg=TRUE, ...) {
+# many files are large; use a long timeout, unless the user has set a longer one
+.timeout <- function() {
+	max(6000, getOption("timeout"))
+}
+
+.downloadDirect <- function(url, filename, unzip=FALSE, quiet=FALSE, mode="wb", cacheOK=FALSE, remove=TRUE, msg=TRUE, ..., timeout=.timeout()) {
+	old <- options(timeout=timeout)
+	on.exit(options(old))
 	if (!file.exists(filename)) {
 		ok <- try(
 			suppressWarnings(

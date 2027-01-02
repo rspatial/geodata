@@ -43,3 +43,7 @@
 \code{\link{worldclim_tile}} \tab   Climate data by tile\cr
 }}
 
+\section{Timeout}{
+Some files are large. While downloading, geodata therefore sets the "timeout" option (see \code{\link{options}}) to 6000 seconds, or to the current value of that option if that is higher. The timeout is 600 seconds for data from GBIF. To use another value, add argument \code{timeout} (in seconds) to functions that pass additional arguments (\code{...}) to \code{\link{download.file}}.
+}
+

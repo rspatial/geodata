@@ -95,13 +95,19 @@
 	return(spec)
 }
 
+# GBIF responses are small, no need for the very long default timeout
+.downloadGBIF <- function(url, filename, timeout=600, ...) {
+	.downloadDirect(url, filename, quiet=TRUE, msg=FALSE, timeout=timeout, ...)
+}
+
+
 .getOccurrenceQueryGBIF <- function(genus, species, ...) {
 	genus <- trimws(genus)
 	species <- trimws(species)
 	if (species == "") {
 		gurl <- paste0("https://api.gbif.org/v1/species/match?name=", genus)
 		tmpfile <- tempfile()
-		if (!.downloadDirect(gurl, tmpfile, quiet=TRUE, msg=FALSE, ...)) return(NULL)
+		if (!.downloadGBIF(gurl, tmpfile, ...)) return(NULL)
 		json <- scan(tmpfile, what="character", quiet=TRUE, sep="\n", encoding="UTF-8")
 		try(file.remove(tmpfile), silent=TRUE)
 		x <- jsonlite::fromJSON(json)
@@ -116,7 +122,7 @@
 sp_genus <- function(genus, simple=TRUE, ...) {
 	gurl <- paste0("https://api.gbif.org/v1/species/match?name=", genus)
 	tmpfile <- tempfile()
-	if (!.downloadDirect(gurl, tmpfile, quiet=TRUE, msg=FALSE, ...)) return(NULL)
+	if (!.downloadGBIF(gurl, tmpfile, ...)) return(NULL)
 	json <- scan(tmpfile, what="character", quiet=TRUE, sep="\n",  encoding = "UTF-8")
 	try(file.remove(tmpfile), silent=TRUE)
 	json <- chartr("\a\v", "  ", json)
@@ -130,7 +136,7 @@ sp_genus <- function(genus, simple=TRUE, ...) {
 	while (TRUE) {
 		surl <- paste0("https://api.gbif.org/v1/species/search?rank=SPECIES&highertaxon_key=", key, "&offset=", off, "&limit=1000")
 		tmpfile <- tempfile()
-		if (!.downloadDirect(surl, tmpfile, quiet=TRUE, msg=FALSE, ...)) return(NULL)
+		if (!.downloadGBIF(surl, tmpfile, ...)) return(NULL)
 		json <- scan(tmpfile, what="character", quiet=TRUE, sep="\n",  encoding = "UTF-8")
 		try(file.remove(tmpfile), silent=TRUE)
 		x <- jsonlite::fromJSON(json)
@@ -169,7 +175,7 @@ sp_genus <- function(genus, simple=TRUE, ...) {
 	on.exit(unlink(tmpfile))
 	for (i in 1:ntries) {
 		if (i > 1) Sys.sleep(min(2^(i-2), 60))
-		if (.downloadDirect(url, tmpfile, quiet=TRUE, msg=FALSE, ...)) {
+		if (.downloadGBIF(url, tmpfile, ...)) {
 			x <- try({
 				json <- scan(tmpfile, what="character", quiet=TRUE, sep="\n",  encoding = "UTF-8")
 				jsonlite::fromJSON(chartr("\a\v", "  ", json))

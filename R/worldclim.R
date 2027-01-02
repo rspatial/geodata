@@ -295,6 +295,8 @@ worldclim_global <- function(var, res, path, version="2.1", ...) {
     #find 30s -type f -printf "%f\n"  | cut -c11-100 > files.txt
 	tmpfile <- file.path(tempdir(), "cmip6_files.txt")
 	if (!file.exists(tmpfile)) {
+		old <- options(timeout=.timeout())
+		on.exit(options(old))
 		suppressWarnings(try(utils::download.file(paste0(.c6url, "files.txt"), tmpfile,  quiet=TRUE), silent=TRUE))
 	}
 	if (file.exists(tmpfile)) {
